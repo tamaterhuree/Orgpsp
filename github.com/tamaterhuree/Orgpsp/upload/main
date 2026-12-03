@@ -1,0 +1,35 @@
+name: Build ORG PSP with PPSSPP
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Prepare project and add PPSSPP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          unzip -q OrgPsp2.zip -d proj
+          RUN=$(gh run list -R tamaterhuree/ppsspp --workflow manual_generate_apk.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "PPSSPP run id: $RUN"
+          gh run download "$RUN" -R tamaterhuree/ppsspp -D ppssppdl
+          APK=$(ls -S $(find ppssppdl -name '*.apk') | head -1)
+          echo "Using $APK"
+          cp "$APK" proj/app/src/main/assets/ppsspp.apk
+      - name: Build
+        run: |
+          cd proj
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORG-PSP-apk
+          path: proj/app/build/outputs/apk/debug/*.apk
